@@ -1,0 +1,43 @@
+// What you have done so far: miles, top speed, longest slide, spins, places nobody tells you about. And the plate on your car.
+import * as THREE from 'three';
+const H = Math.hypot, KEYS = ['mi', 'tm', 'top', 'dt', 'dd', 'da', 'sd', 'sp', 'wk', 'air'], MAX = new Set(['top', 'dt', 'dd', 'da', 'air']);
+// real corners of Manhattan, each looked up by the streets that meet there: name, streets, hint, what it is
+export const SPOTS = [
+  ['doyers', 'Doyers Street', ['DOYERS ST', 'PELL ST'], 'Chinatown, where a tiny street bends', 'The crooked street in Chinatown. People used to call this bend the Bloody Angle.'],
+  ['stone', 'Stone Street', ['STONE ST', 'BROAD ST'], 'Downtown, near the bottom of the island', 'One of the first streets in the city to be paved, back in the 1650s.'],
+  ['minetta', 'Minetta Lane', ['MINETTA LN', 'MINETTA ST'], 'The Village, off 6th Avenue', 'A brook ran here once. The street still follows its curve.'],
+  ['freeman', 'Freeman Alley', ['FREEMAN ALY', 'RIVINGTON ST'], 'Lower East Side, a dead end near Bowery', 'A dead end alley where the walls get painted over all the time.'],
+  ['cortlandt', 'Cortlandt Alley', ['CORTLANDT ALY', 'WHITE ST', 'FRANKLIN ST', 'CANAL ST'], 'Between Canal and Franklin', 'The alley you have seen in a hundred movies. The city hardly has any others.'],
+  ['staple', 'Staple Street', ['STAPLE ST', 'JAY ST', 'HARRISON ST'], 'Tribeca, two blocks long', 'Two blocks long, with a bridge between two buildings over your head.'],
+  ['grove', 'Grove and Bedford', ['GROVE ST', 'BEDFORD ST'], 'The Village, a quiet corner', 'An old wooden house on the corner, from before the city stopped allowing them.'],
+  ['patchin', 'Patchin Place', ['PATCHIN PL', 'W 10 ST'], 'The Village, behind a gate on 10th', 'A little row of houses behind a gate. Poets lived here.'],
+  ['tudor', 'Tudor City', ['TUDOR CITY PL', 'E 42 ST', 'E 43 ST', 'E 41 ST'], 'Way east on 42nd', 'A small neighborhood built up above the street, looking down 42nd.'],
+  ['tram', 'The tram', ['2 AVE', 'E 60 ST', 'E 59 ST'], 'By the big bridge on the East Side', 'Cable cars leave from here and fly over the river to Roosevelt Island.'],
+  ['strivers', 'Strivers’ Row', ['W 138 ST', 'FREDERICK DOUGLASS BLVD', 'ADAM CLAYTON POWELL JR BLVD'], 'Harlem, on 138th', 'Old gates here still tell you to walk your horses.'],
+  ['sylvan', 'Sylvan Terrace', ['SYLVAN TER', 'JUMEL TER', 'ST NICHOLAS AVE'], 'Way uptown, in the 160s', 'A cobblestone block of wooden houses from 1882.']];
+const corner = (W, names) => { const id = names.map(n => W.net.names.indexOf(n)), by = id.map(() => []); for (const e of W.E) { const k = id.indexOf(e.n); if (k >= 0) by[k].push(e); } let best = null, bd = 1e9; for (let k = 1; k < by.length; k++) for (const e of by[0]) for (const i of [e.a, e.b]) { const N = W.Nn[i]; if (!N) continue; for (const f of by[k]) for (const j of [f.a, f.b]) { const M = W.Nn[j]; if (!M) continue; const d = i === j ? -1 : H(N.x - M.x, N.z - M.z); if (d < bd) { bd = d; best = N; } } if (bd < 0) return best; } return bd < 90 ? best : by[0][0] ? W.Nn[by[0][0].a] : null; };
+
+export class Stats {
+  constructor(S, W, scene, A) { this.S = S; this.W = W; this.A = A; this.b = {}; this.t = 0; this.fast = 0; S.st ||= {}; S.hid ||= {}; this.dl = 0; this.spin = 0; this.L = []; for (const q of SPOTS) { const n = corner(W, q[2]); if (!n) continue; const e = n.e[0], p = W.along(e, W.Nn[e.a] === n ? Math.min(e.L * .5, (e.r?.[0] || 6) + 5) : Math.max(e.L * .5, e.L - (e.r?.[1] || 6) - 5)), o = e.h + 1.1; this.L.push({ id: q[0], n: q[1], hint: q[3], txt: q[4], x: p[0] - p[3] * o, z: p[1] + p[2] * o }); }
+    const g = new THREE.CylinderGeometry(.42, .42, .07, 28).rotateX(Math.PI / 2), c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#ffb21a'; x.fillRect(0, 0, 128, 128); x.strokeStyle = '#7a4c00'; x.lineWidth = 7; x.beginPath(); x.arc(64, 64, 52, 0, 7); x.stroke(); x.fillStyle = '#7a4c00'; x.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 16 : 38, a = -Math.PI / 2 + i * Math.PI / 5; x[i ? 'lineTo' : 'moveTo'](64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } x.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; this.m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t })); this.m.visible = false; this.m.name = 'medal'; scene.add(this.m); }
+  // totals: what is written down plus what happened since
+  get(k) { const a = this.S.st[k] || 0, b = this.b[k] || 0; return MAX.has(k) ? Math.max(a, b) : a + b; }
+  add(k, v) { this.b[k] = MAX.has(k) ? Math.max(this.b[k] || 0, v) : (this.b[k] || 0) + v; }
+  commit() { let c = 0; for (const k of KEYS) if (this.b[k]) { this.S.st[k] = +this.get(k).toFixed(3); c = 1; } this.b = {}; return c; } // written down once a minute, not every frame: the save goes to your account
+  step(dt, q) { // q: mode, me, sp, D (the drift being scored), air, spinning
+    const m = q.sp * dt; if (q.mode === 'car') { if (q.sp > .5) { this.add('mi', m / 1609.34); this.add('tm', dt); } if (q.sp > (this.get('top') || 0) && q.sp < 140 && ++this.fast > 6) { this.add('top', q.sp); this.S.st.car = q.car; } else if (q.sp < this.get('top')) this.fast = 0; if (q.D.on && q.D.idle < .05) { this.dl += m; this.add('sd', m / 1609.34); this.add('dt', q.D.t); this.add('dd', this.dl); this.add('da', Math.min(q.D.ang, 180)); } else if (!q.D.on) this.dl = 0; this.spin += Math.abs(q.r) > .7 && q.sp > 1.2 ? Math.abs(q.r) * dt : 0; if (this.spin > 6.283) { this.spin -= 6.283; this.add('sp', 1); } if (q.air > .12) this.add('air', q.air); } else if (q.mode === 'foot') this.add('wk', m / 1609.34);
+    if ((this.t += dt) > 60) { this.t = 0; if (this.commit()) this.A.save(); }
+    // the medal of the nearest place you have not been to
+    if ((this.nt = (this.nt || 0) - dt) < 0) { this.nt = .4; let b = null, bd = 130; for (const o of this.L) { if (this.S.hid[o.id]) continue; const d = H(o.x - q.me.x, o.z - q.me.z); if (d < bd) { bd = d; b = o; } } this.near = b; if (b) this.m.position.set(b.x, this.W.T.h(b.x, b.z) + 2.1, b.z); this.m.visible = !!b; }
+    if (this.near) { this.m.rotation.y += dt * 1.8; if (H(this.near.x - q.me.x, this.near.z - q.me.z) < 13) this.find(this.near); } }
+  find(o) { this.S.hid[o.id] = 1; this.near = null; this.m.visible = false; this.A.found(o, this.n, this.L.length); this.commit(); this.A.save(); }
+  get n() { return this.L.filter(o => this.S.hid[o.id]).length; }
+  time(s) { const h = s / 3600 | 0, m = (s % 3600) / 60 | 0; return h ? `${h} h ${m} min` : `${m} min`; }
+  rows() { const M = this.S.mph !== false, k = M ? 1 : 1.60934, u = M ? 'miles' : 'km', v = x => (x * (M ? 2.23694 : 3.6)).toFixed(0) + (M ? ' mph' : ' km/h'), n = x => (x * k) >= 100 ? (x * k).toFixed(0) : (x * k).toFixed(1); return [[u + ' driven', n(this.get('mi'))], ['top speed', this.get('top') ? v(this.get('top')) : '0'], ['longest drift', this.get('dt').toFixed(1) + ' s'], ['farthest drift', M ? (this.get('dd') * 3.28084).toFixed(0) + ' ft' : this.get('dd').toFixed(0) + ' m'], ['biggest angle', this.get('da').toFixed(0) + '°'], [u + ' sideways', n(this.get('sd'))], ['full spins', this.get('sp').toLocaleString()], ['time driving', this.time(this.get('tm'))], [u + ' on foot', n(this.get('wk'))], ['hidden places', this.n + ' of ' + this.L.length]]; }
+  html(esc) { return `<h3>Hidden places</h3><p class="s">Twelve real corners of Manhattan. Get close and look for the gold star.</p>${this.L.map(o => { const f = this.S.hid[o.id]; return `<div class="tgl" style="cursor:default"><span><b>${f ? esc(o.n) : 'Not found yet'}</b><small>${esc(f ? o.txt : o.hint)}</small></span><em>${f ? 'Found' : ''}</em></div>`; }).join('')}`; }
+}
+// two devices, one you
+export const mix = (a, b) => { const o = { ...(b || {}), ...(a || {}) }; for (const k of KEYS) { const v = Math.max(a?.[k] || 0, b?.[k] || 0); if (v) o[k] = v; } if ((b?.top || 0) > (a?.top || 0)) o.car = b.car; return o; };
+// what a plate may say: letters, numbers, one space or dash here and there
+export const clean = s => String(s || '').toUpperCase().replace(/[^A-Z0-9 -]/g, '').replace(/\s+/g, ' ').trim().slice(0, 8);
+export function paintPlate(c, s) { const x = c.getContext('2d'), w = c.width, h = c.height, k = w / 512; x.setTransform(k, 0, 0, h / 256, 0, 0); x.fillStyle = '#e9b820'; x.fillRect(0, 0, 512, 256); x.strokeStyle = '#10243f'; x.lineWidth = 8; x.strokeRect(10, 10, 492, 236); x.fillStyle = '#10243f'; x.textAlign = 'center'; x.font = '900 118px "Arial Narrow",Arial'; x.fillText(clean(s) || 'SIDEWYZ', 256, 176, 450); x.font = '700 34px Arial'; x.fillText('NEW YORK', 256, 54); x.fillText('EXCELSIOR', 256, 232); }

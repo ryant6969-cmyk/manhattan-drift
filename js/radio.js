@@ -1,0 +1,13 @@
+// The car stereo: three loops written and synthesized for this game. Yours, and whatever the car next to you is playing.
+export const TRACKS = [['night', 'Night Shift', 'Dark, sliding bass', 13.521], ['bridge', 'Bridge Lights', 'Four on the floor', 15.484], ['stoop', 'Stoop', 'Slow and dusty', 22.326]];
+export class Radio {
+  constructor(snd, S) { this.s = snd; this.S = S; this.b = {}; this.me = null; this.ot = null; }
+  load(k) { return this.b[k] ??= fetch('data/snd/mus_' + k + '.mp3').then(r => r.arrayBuffer()).then(a => new Promise((ok, no) => { const p = this.s.ctx.decodeAudioData(a, ok, no); p?.catch?.(no); })).catch(() => { delete this.b[k]; return null; }); }
+  async src(k) { const C = this.s.ctx; if (!C || !this.s.master) return null; const b = await this.load(k); if (!b) return null; const L = TRACKS.find(t => t[0] === k)[3], s = C.createBufferSource(), f = C.createBiquadFilter(), g = C.createGain(), p = C.createStereoPanner ? C.createStereoPanner() : null; s.buffer = b; s.loop = true; s.loopStart = .25; s.loopEnd = .25 + L; f.type = 'lowpass'; f.frequency.value = 500; g.gain.value = 0; s.connect(f); f.connect(g); if (p) { g.connect(p); p.connect(this.s.master); } else g.connect(this.s.master); s.start(0, .25); return { s, f, g, p, k }; }
+  drop(r) { if (!r) return; const t = this.s.ctx.currentTime; r.g.gain.setTargetAtTime(0, t, .15); setTimeout(() => { try { r.s.stop(); r.p?.disconnect(); r.g.disconnect(); } catch { } }, 900); }
+  // yours, chosen on the phone
+  async want(k) { if (this.k === k) return; this.k = k; this.drop(this.me); this.me = null; if (!k) return; const r = await this.src(k); if (this.k !== k) { this.drop(r); return; } this.me = r; }
+  // the car beside you
+  async other(o) { this.o = o; if (!o) { this.drop(this.ot); this.ot = null; return; } const k = TRACKS[(o.id * 97 | 0) % 3][0]; if (this.ot || this.w) return; this.w = 1; const r = await this.src(k); this.w = 0; if (!this.o) this.drop(r); else this.ot = r; }
+  step(A) { const C = this.s.ctx; if (!C) return; const t = C.currentTime, set = (p, v, k = .12) => p.setTargetAtTime(v, t, k); if (this.S.radio !== this.k) this.want(this.S.radio || null); if (this.me) { const on = A.car, open = this.S.win; set(this.me.f.frequency, A.inside ? 15000 : open ? 5200 : 420); set(this.me.g.gain, !on ? 0 : (A.inside ? .30 : open ? .26 * A.near : .20 * A.near) * (this.S.rvol ?? 1)); } if (this.ot && this.o) { const dx = this.o.x - A.c.x, dz = this.o.z - A.c.z, d = Math.hypot(dx, dz); set(this.ot.f.frequency, 1700); set(this.ot.g.gain, Math.max(0, .24 * (1 - d / 24))); if (this.ot.p) set(this.ot.p.pan, Math.max(-.8, Math.min(.8, (dx * -A.f.z + dz * A.f.x) / (d || 1)))); } }
+}
