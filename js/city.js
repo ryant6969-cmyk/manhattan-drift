@@ -1,7 +1,7 @@
 // Manhattan at true scale: surveyed streets, sidewalks, parks, trees and 44,000 buildings, streamed around the player.
 import * as THREE from 'three';
 import * as T from './textures.js';
-import { sortFaces, byDistance } from './lod.js';
+import { sortFaces, byDistance, light } from './lod.js';
 import { PAINTS } from './car.js';
 import { FL, fleetMesh, pickModel, loadFleet, Plates } from './fleet.js';
 import { unwire, wire, W as GWu } from './gfx.js';
@@ -136,7 +136,7 @@ export class World {
   statics() {
     const sc = this.scene, M = this.M, q = this.q; this.treeG = []; this.treeM = []; const dep = wind(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: M.leaf.map, alphaTest: .42, side: THREE.DoubleSide }));
     const inst = (g, m, cap, d) => { const o = new THREE.InstancedMesh(g, m, cap); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; o.count = 0; if (d) { o.customDepthMaterial = d; o.setColorAt(0, new THREE.Color(1, 1, 1)); } sc.add(o); return o; };
-    for (let k = 0; k < NTREE; k++) { const lo = treeGeo(k, 40 + k * 7, 1), hi = q.low ? lo : treeGeo(k, 40 + k * 7, 0); this.treeG.push(hi); this.treeM.push([[inst(hi[0], M.leaf, NEARCAP, dep), inst(hi[1], M.bark, NEARCAP)], [inst(lo[0], M.leaf, MIDCAP, dep), inst(lo[1], M.bark, MIDCAP)]]); }
+    for (let k = 0; k < NTREE; k++) { const lo = treeGeo(k, 40 + k * 7, 1), hi = q.low ? lo : treeGeo(k, 40 + k * 7, 0); this.treeG.push(hi); for (const g of [hi[1], lo[1]]) if (g.index && !g.userData.faces) sortFaces(g); this.treeM.push([[inst(hi[0], M.leaf, NEARCAP, dep), inst(hi[1], M.bark, NEARCAP)], [inst(lo[0], M.leaf, MIDCAP, dep), inst(lo[1], M.bark, MIDCAP)]]); }
     { const g = new THREE.PlaneGeometry(2, 2); g.rotateX(-Math.PI / 2); g.rotateY(Math.PI); g.translate(0, .025, 0); const M = this.underM = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ map: T.underTex(), color: 0, transparent: true, opacity: .84, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), 120); M.instanceMatrix.setUsage(THREE.DynamicDrawUsage); M.frustumCulled = false; M.count = 0; M.renderOrder = 3; M.layers.set(1); sc.add(M); this._us = new THREE.Vector3(); this._um = new THREE.Matrix4(); }
     this.carM = FL.v.map((v, i) => [q.low ? 8 : 14, 46, 130].map((c, l) => fleetMesh(sc, i, l, c)));
     this.imp = new Impostors(this.r, sc, this.treeG); this.setQ(q);
@@ -192,6 +192,7 @@ export class World {
     }
     if ((this.tick = (this.tick || 0) + 1) % 420 === 0) this.far(x, z); if (this.tick % 20 === 0) { for (const t of this.tiles.values()) if (t.obj) { const d = this.dist2(t, x, z); if (d > R + TS * .8) this.drop(t); else { const nr = d < (this.q.low ? 90 : this.q.det || 190); if (t.det) { if (nr) byDistance(t.det, d, this.dotK || .0014); t.det.visible = nr; t.det.castShadow = d < (this.q.low || this.q.half ? 14 : 44); } if (t.sgn) t.sgn.visible = d < 70; if (t.cutm) t.cutm.visible = nr; } } for (const o of CUT) { const s = o.geometry.boundingSphere, d = Math.hypot(s.center.x - x, s.center.z - z) - s.radius; o.visible = d < Math.max(700, s.radius * (this.q.tf ? 6 : 14)); } for (const c of this.cells.values()) if (c.m) { const d = Math.hypot(Math.max(0, Math.abs(c.x - x) - CH), Math.max(0, Math.abs(c.z - z) - CH)); if (c.im) c.im.visible = d < (this.q.tf || 2400); { const o = c.m.children[0]; if (o?.isMesh && !o.isInstancedMesh) byDistance(o, d, this.dotK || .0014); } if (d > FR + 900) { c.m.traverse(o => o.geometry?.dispose()); this.scene.remove(c.m); c.m = c.im = null; } } } return left;
   }
+  twigs(on) { for (const Q of this.treeM) light(Q[1][1].geometry, on && !this.q.low); }
   near(x, z, r) { const TS = this.TS, B = this.B, o = []; for (let i = Math.floor((x - r - B[0]) / TS); i <= Math.floor((x + r - B[0]) / TS); i++) for (let j = Math.floor((z - r - B[1]) / TS); j <= Math.floor((z + r - B[1]) / TS); j++) { const t = this.tiles.get(i * 1000 + j); if (t) o.push(t); } return o; }
   refresh(cx, cz) { // instance lists for trees: full detail close by, light version out to the impostors
     this.kit?.refresh(this.near(cx, cz, 540), cx, cz, this.q); const R = U.near.value, m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), p = new THREE.Vector3(), s = new THREE.Vector3(), c = new THREE.Color(), cnt = this.treeM.map(() => [0, 0]), NR = this.q.low ? 0 : this.q.treeNear || 48, list = []; for (const t of this.near(cx, cz, R)) for (const o of t.trees) { const d = Math.hypot(o.x - cx, o.z - cz); if (d < R + 14) list.push([d, o]); } list.sort((a, b) => a[0] - b[0]);
