@@ -32,7 +32,7 @@ export class Traffic {
   busy() { const A = this.A, z = zone(A.me.x, A.me.z), t = A.S.time; return ({ mid: 1.12, chel: 1.0, soho: 1.0, vil: .92, les: .92, fidi: 1.0, ues: .92, uws: .90 }[z] ?? .78) * ({ Night: .66, Sunrise: .85, Morning: 1.2, 'Golden hour': 1.28, Dusk: 1.1 }[t] ?? 1) * (A.jam?.(A.me.x, A.me.z) ?? 1); }
   // how close to rush hour, 0 to 1
   rush() { return { Sunrise: .25, Morning: .9, Noon: .5, Afternoon: .5, 'Golden hour': 1, Dusk: .6, Night: .08 }[this.A.S.time] ?? .5; }
-  max() { const { S, q } = this.A; return S.traffic ? Math.round(q.traffic * [0, .5, 1, 1.45][S.traffic] * this.dn) : 0; }
+  max() { const { S, q } = this.A; return S.traffic ? Math.round(q.traffic * [0, .5, 1, 1.45][S.traffic] * this.dn * [1, .85, .7, .6][q.lz || 0]) : 0; }
   drop(i) { const o = this.l[i], D = this.A.W.dyn; this.l.splice(i, 1); D.splice(D.indexOf(o), 1); }
   spawn() {
     const A = this.A, W = A.W, L = this.l, me = A.me, br = this.burst > 0, C = A.cam, f = A.dir; for (let k = 0; k < 30; k++) {
