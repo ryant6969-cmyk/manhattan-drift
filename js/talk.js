@@ -29,3 +29,16 @@ const MORE = [
 export function questions(kind, mood, past, wet, id) { const f = FIRST[KIND[kind] || kind] || FIRST.speed, n = mood === 'good' ? 0 : mood === 'ok' ? (Math.random() < .55 ? 1 : 0) : mood === 'bad' ? 1 : 2, P = id === 'hot' || mood === 'foul' ? PAPERS[2] : PAPERS[0];
   const fix = q => [q[0], q[1], sh(q[2]).map(a => wet && a[0] === 'The road is slippery' ? [a[0], 'plain'] : a)], paper = [P[0], P[1], [['Here you go, officer', 'polite'], ['It’s in the glove box. Can I reach for it?', 'care'], ['I left it at home', 'dumb2'], ['What did I do?', 'excuse']]]; return [f, paper, ...sh(MORE).slice(0, n).map(q => q(past))].map(fix); }
 BASE.dumb2 = 1;
+
+// after a chase it is another conversation: why you ran, what you hit, whose car this is, and what is in it
+const AFTER = {
+  pat: ['bq7', 'You got anything on you I should know about?', [['No. You can check', 'care'], ['Just my phone', 'plain'], ['Don’t touch me', 'rude'], ['Just my good looks', 'joke']]],
+  run: ['bq0', 'Why’d you run? You got something in that car?', [['I got scared. I’m sorry', 'honest'], ['I didn’t see you back there', 'lie'], ['I’m late for something', 'excuse'], ['Because you can’t drive', 'rude']]],
+  ped: ['bq5', 'You hit somebody back there. Do you even know that?', [['Is he okay? I’m so sorry', 'honest'], ['He walked right out in front of me', 'excuse'], ['I didn’t hit anybody', 'lie'], ['I want a lawyer', 'rights']]],
+  ram: ['bq4', 'You hit one of our cars. What do you have to say about that?', [['It was an accident. I’m sorry', 'honest'], ['You hit me', 'lie'], ['Your brakes are slow, huh?', 'joke'], ['Send me the bill', 'rude']]],
+  near: ['bq1', 'You know how many people you almost hit back there?', [['No. I should have thought about that', 'honest'], ['I had it under control', 'excuse'], ['Zero', 'cocky'], ['I’m a great driver', 'joke']]],
+  car: ['bq2', 'Whose car is this? Is it yours?', [['It’s mine. The papers are in the glove box', 'polite'], ['It’s my friend’s car', 'plain'], ['You tell me', 'rude'], ['I don’t have to answer that', 'rights']]],
+  where: ['bq3', 'Where did you think you were going?', [['Nowhere. I just panicked', 'honest'], ['Home', 'plain'], ['To a car meet', 'cocky'], ['Away from you', 'rude']]],
+  who: ['bq6', 'Is anybody else in this with you?', [['No. It’s just me', 'polite'], ['No comment', 'rights'], ['Ask them', 'cocky'], ['Only my fans', 'joke']]],
+  drink: ['bq8', 'You been drinking? Don’t lie to me.', [['No. Nothing', 'polite'], ['Just coffee', 'plain'], ['One beer, a while ago', 'bad'], ['Not yet', 'joke']]] };
+export function grill(why, mood) { const L = [AFTER.pat, AFTER.run]; if (why.includes('ped')) L.push(AFTER.ped); if (why.includes('ram') || why.includes('hit')) L.push(AFTER.ram); const M = sh([AFTER.near, AFTER.car, AFTER.where, AFTER.who, AFTER.drink]); while (L.length < (mood === 'good' ? 4 : mood === 'foul' ? 6 : 5) && M.length) L.push(M.pop()); return L.map(q => [q[0], q[1], sh(q[2])]); }
